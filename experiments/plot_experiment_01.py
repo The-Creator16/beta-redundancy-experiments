@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import argparse
 import math
+from plot_metrics import PHI_NONZERO_DENSITY
 from pathlib import Path
 from typing import Any
 
 import matplotlib.pyplot as plt
-from journal_style import configure, finish
+from journal_style import configure, finish, save_panel
 import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
@@ -204,12 +205,10 @@ def style_axis(ax: plt.Axes, *, grid_axis: str = "y") -> None:
 def save_panel_figure(fig: plt.Figure, output_dir: Path, output_stem: str) -> None:
     """Save a square panel figure as PNG and PDF."""
 
-    finish(fig)
     png_path = output_dir / f"{output_stem}.png"
     pdf_path = output_dir / f"{output_stem}.pdf"
 
-    fig.savefig(png_path, dpi=PNG_DPI)
-    fig.savefig(pdf_path)
+    save_panel(fig, png_path, pdf_path, PNG_DPI)
 
     print(f"[ok] Wrote {png_path}")
     print(f"[ok] Wrote {pdf_path}")
@@ -411,17 +410,14 @@ def annotate_curve_endpoints(
 def add_nonzero_density_references(ax: plt.Axes, max_window: int) -> None:
     """Add standard asymptotic density references."""
 
-    phi_value = (1.0 + math.sqrt(5.0)) / 2.0
-    phi_density = 2.0 - phi_value
-
     references = [
         ("binary", 0.50, r"0.50"),
         ("signed2_naf", 1.0 / 3.0, r"0.33"),
-        ("phi", phi_density, r"$2-\Phi$"),
+        ("phi", PHI_NONZERO_DENSITY, r"$1/(\varphi+2)$"),
     ]
 
     # Put asymptote labels farther right than curve endpoint labels.
-    reference_label_x = max_window + 1.20
+    reference_label_x = max_window + 1.80
 
     for system, y_value, label in references:
         style = SYSTEM_STYLES[system]
@@ -604,7 +600,7 @@ def plot_nonzero_density(summary: pd.DataFrame, output_dir: Path) -> None:
         output_dir,
         metric_column="mean_nonzero_density",
         title="Average nonzero digit density",
-        ylabel=r"Average nonzero density ($\omega_X$)",
+        ylabel=r"Mean density $\omega_X$",
         output_stem="fig_exp1_nonzero_density_vs_w",
         y_limits=(0.20, 0.55),
         x_padding=2.35,

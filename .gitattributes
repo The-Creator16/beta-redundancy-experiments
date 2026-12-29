@@ -1,0 +1,11 @@
+# The release pins these file bytes, including newlines.
+* text=auto
+*.py text eol=lf
+*.tex text eol=lf
+Makefile text eol=lf
+*.pdf binary
+results/input_sha256.json text eol=lf
+results/data/**/*.csv text eol=lf
+# Four historical audit CSVs have CRLF. Preserve each file's original bytes.
+results/audit/*.csv -text
+results/audit/*.json text eol=lf

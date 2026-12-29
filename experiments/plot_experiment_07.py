@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import matplotlib.pyplot as plt
-from journal_style import configure, finish
+from journal_style import configure, finish, save_panel
 import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
@@ -201,12 +201,10 @@ def style_axis(ax: plt.Axes, *, grid_axis: str = "both") -> None:
 def save_panel_figure(fig: plt.Figure, output_dir: Path, output_stem: str) -> None:
     """Save a square panel figure as PNG and PDF."""
 
-    finish(fig)
     png_path = output_dir / f"{output_stem}.png"
     pdf_path = output_dir / f"{output_stem}.pdf"
 
-    fig.savefig(png_path, dpi=PNG_DPI)
-    fig.savefig(pdf_path)
+    save_panel(fig, png_path, pdf_path, PNG_DPI)
 
     print(f"[ok] Wrote {png_path}")
     print(f"[ok] Wrote {pdf_path}")

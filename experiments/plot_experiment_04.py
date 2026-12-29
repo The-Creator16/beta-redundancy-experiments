@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import matplotlib.pyplot as plt
-from journal_style import configure, finish
+from journal_style import configure, finish, save_panel
 import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
@@ -255,12 +255,10 @@ def style_axis(ax: plt.Axes, *, grid_axis: str = "y") -> None:
 def save_panel_figure(fig: plt.Figure, output_dir: Path, output_stem: str) -> None:
     """Save figure as PNG and PDF."""
 
-    finish(fig)
     png_path = output_dir / f"{output_stem}.png"
     pdf_path = output_dir / f"{output_stem}.pdf"
 
-    fig.savefig(png_path, dpi=PNG_DPI)
-    fig.savefig(pdf_path)
+    save_panel(fig, png_path, pdf_path, PNG_DPI)
 
     print(f"[ok] Wrote {png_path}")
     print(f"[ok] Wrote {pdf_path}")
@@ -664,7 +662,7 @@ def plot_exactness_gap_by_burst_width(
         output_dir,
         x_column="burst_width",
         metric_column="structural_exactness_gap",
-        title=rf"Structural exactness gap by burst width at $W={target_window}$",
+        title=rf"Exactness gap by burst width at $W={target_window}$",
         xlabel=r"Burst width ($b$)",
         ylabel=r"Failure rate ($1-\rho_{\mathrm{exact}}$)",
         output_stem=f"fig_exp4_exactness_gap_by_burst_width_w_{target_window}",
@@ -713,7 +711,7 @@ def plot_propagation_depth_by_burst_width(
     *,
     target_window: int,
 ) -> None:
-    """Plot mean propagation depth by burst width."""
+    """Plot mean propagation span by burst width."""
 
     data = filter_target_window(burst_width, target_window=target_window)
 
@@ -729,9 +727,9 @@ def plot_propagation_depth_by_burst_width(
         output_dir,
         x_column="burst_width",
         metric_column="mean_propagation_depth",
-        title=rf"Propagation depth by burst width at $W={target_window}$",
+        title=rf"Propagation span by burst width at $W={target_window}$",
         xlabel=r"Burst width ($b$)",
-        ylabel=r"Mean propagation depth",
+        ylabel=r"Mean propagation span",
         output_stem=f"fig_exp4_propagation_depth_by_burst_width_w_{target_window}",
         y_limits=y_limits,
         wide=False,
@@ -863,9 +861,9 @@ def plot_propagation_gain(
         output_dir,
         x_column="W",
         metric_column="propagation_gain",
-        title=r"Propagation-depth gain from $b=2$ to $b=5$",
+        title=r"Propagation span change from $b=2$ to $b=5$",
         xlabel=r"Window width ($W$)",
-        ylabel=r"$\Delta$ mean propagation depth",
+        ylabel=r"$\Delta$ mean propagation span",
         output_stem="fig_exp4_propagation_gain_b5_minus_b2_vs_w",
         y_limits=y_limits,
         wide=False,
@@ -884,8 +882,8 @@ def plot_mean_log_error_magnitude(
     """Plot mean log error magnitude as excess over Binary.
 
     The raw curves share the same increasing W trend and overlap visually.
-    Subtracting Binary at each W keeps the comparison in the original metric
-    units while making the between-system differences readable.
+    Each system uses its own logarithm base. The display subtracts the mean
+    binary score at the same width.
     """
 
     if "mean_log_error_magnitude" not in summary.columns:
@@ -911,9 +909,9 @@ def plot_mean_log_error_magnitude(
         output_dir,
         x_column="W",
         metric_column=delta_column,
-        title=r"Mean log error magnitude relative to Binary",
+        title=r"Mean log error vs. Binary (native bases)",
         xlabel=r"Window width ($W$)",
-        ylabel=r"Excess mean log error magnitude",
+        ylabel=r"$\Delta$ mean log error",
         output_stem="fig_exp4_mean_log_error_magnitude_vs_w",
         y_limits=y_limits,
         wide=False,
@@ -926,7 +924,7 @@ def plot_p99_propagation_depth(
     summary: pd.DataFrame,
     output_dir: Path,
 ) -> None:
-    """Plot p99 propagation depth by window width."""
+    """Plot p99 propagation span by window width."""
 
     if "p99_propagation_depth" not in summary.columns:
         print("[skip] Column not found: p99_propagation_depth")
@@ -944,9 +942,9 @@ def plot_p99_propagation_depth(
         output_dir,
         x_column="W",
         metric_column="p99_propagation_depth",
-        title=r"Tail propagation depth",
+        title=r"Tail propagation span",
         xlabel=r"Window width ($W$)",
-        ylabel=r"$p_{99}$ propagation depth",
+        ylabel=r"$p_{99}$ propagation span",
         output_stem="fig_exp4_p99_propagation_depth_vs_w",
         y_limits=y_limits,
         wide=False,

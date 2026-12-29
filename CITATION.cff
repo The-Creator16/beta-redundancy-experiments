@@ -1,10 +1,11 @@
 cff-version: 1.2.0
-message: "If you use this software or its results, please cite both the software and the paper below."
+message: "Please cite the manuscript and identify the software version used. The Zenodo DOI refers to the original software archive."
 title: "Intrinsic Redundancy and Local Robustness in Finite beta-Expansion Systems (experiment code)"
 type: software
 version: "1.0.0"
 license: MIT
 repository-code: "https://github.com/The-Creator16/beta-redundancy-experiments"
+url: "https://github.com/The-Creator16/beta-redundancy-experiments/tree/journal"
 authors:
   - family-names: Taizhanov
     given-names: Adilbek
@@ -28,4 +29,14 @@ preferred-citation:
     - family-names: Seilkhan
       given-names: Miras
   year: 2026
-  doi: "10.5281/zenodo.21140212"
+references:
+  - type: software
+    title: "Intrinsic Redundancy and Local Robustness in Finite beta-Expansion Systems (experiment code)"
+    authors:
+      - family-names: Taizhanov
+        given-names: Adilbek
+      - family-names: Seilkhan
+        given-names: Miras
+    year: 2026
+    version: "1.0.0"
+    doi: "10.5281/zenodo.21140212"

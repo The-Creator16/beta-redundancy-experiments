@@ -38,10 +38,14 @@ htmlcov/
 
 # ---------------------------------------------------------------------------
 # Scratch output directories (smoke tests, ad-hoc runs)
-# The canonical committed results live in results/experiment_01 ... 07.
+# The canonical committed results live in results/data/experiment_01 ... 07.
 # Anything with a suffix (e.g. *_smoke) is transient and not tracked.
 # ---------------------------------------------------------------------------
 results/*_smoke/
+results/custom/
+results/rerun/
+results/replay/
+results/recipe_panels/
 results/**/scratch/
 /tmp_results/
 

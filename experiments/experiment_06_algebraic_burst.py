@@ -22,14 +22,16 @@ class AlgebraicBurstSummary:
     W: int
     trials: int
     injections_made: int
-    structural_detectability_rate: float
-    semantic_survival_rate: float
-    mean_abs_error: float
+    structural_detectability_rate: float | None
+    semantic_survival_rate: float | None
+    mean_abs_error: float | None
 
 
-def run_algebraic_burst(system, window: DigitWindow, trials: int, rng: np.random.Generator) -> dict:
-    # Определение алгебраических ядер (что на что меняем)
-    # Ищем каноничный паттерн и ломаем его в неканоничный, но алгебраически равный
+def run_algebraic_burst(system, window: DigitWindow, trials: int, rng: np.random.Generator) -> dict | None:
+    if trials <= 0:
+        raise ValueError("trials must be positive")
+    # Each substitution replaces a canonical block with a forbidden block
+    # of the same value in the chosen base.
     if system.name == "phi":
         source_pattern, target_pattern = (1, 0, 0), (0, 1, 1)
     elif system.name == "tribonacci":
@@ -37,7 +39,7 @@ def run_algebraic_burst(system, window: DigitWindow, trials: int, rng: np.random
     elif system.name == "tetranacci":
         source_pattern, target_pattern = (1, 0, 0, 0, 0), (0, 1, 1, 1, 1)
     else:
-        # Для Binary и Signed NAF нет таких тривиальных локальных алгебраических ядер
+        # This family of substitutions does not apply to binary or signed NAF.
         return None
 
     injections = 0
@@ -49,13 +51,13 @@ def run_algebraic_burst(system, window: DigitWindow, trials: int, rng: np.random
     for _ in range(trials):
         word = system.sample_word(window, rng)
 
-        # Ищем все вхождения source_pattern
+        # Find every occurrence of the source block.
         occurrences = [i for i in range(len(word) - pat_len + 1) if word[i:i + pat_len] == source_pattern]
 
         if not occurrences:
-            continue  # Пропускаем, если паттерна нет
+            continue  # This word has no eligible injection site.
 
-        # Выбираем случайное вхождение и инжектируем burst
+        # Choose one occurrence uniformly and inject the burst.
         idx = rng.choice(occurrences)
         corrupted = list(word)
         corrupted[idx:idx + pat_len] = target_pattern
@@ -68,7 +70,7 @@ def run_algebraic_burst(system, window: DigitWindow, trials: int, rng: np.random
 
         norm_result = system.normalize(corrupted_tuple, window)
 
-        # Считаем семантическое выживание и ошибку
+        # Compare the repaired and original values to measure error and semantic survival.
         orig_val = value_key_to_float(system, system.value_key(word, window))
         rep_val = value_key_to_float(system, system.value_key(norm_result.digits, window))
 
@@ -78,17 +80,14 @@ def run_algebraic_burst(system, window: DigitWindow, trials: int, rng: np.random
         if err < 1e-9:
             survivals += 1
 
-    if injections == 0:
-        return None
-
     return AlgebraicBurstSummary(
         system=system.name,
         W=window.width,
         trials=trials,
         injections_made=injections,
-        structural_detectability_rate=detectable / injections,
-        semantic_survival_rate=survivals / injections,
-        mean_abs_error=float(np.mean(errors))
+        structural_detectability_rate=detectable / injections if injections else None,
+        semantic_survival_rate=survivals / injections if injections else None,
+        mean_abs_error=float(np.mean(errors)) if injections else None
     ).__dict__
 
 
@@ -97,8 +96,12 @@ def main() -> None:
     parser.add_argument("--widths", type=int, nargs="+", default=[8, 12, 16, 20, 24])
     parser.add_argument("--trials", type=int, default=10000)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--output-dir", type=Path, default=PROJECT_ROOT / "results" / "data" / "experiment_06")
+    parser.add_argument("--output-dir", type=Path, default=PROJECT_ROOT / "results" / "rerun" / "experiment_06")
     args = parser.parse_args()
+    if min(args.widths) <= 0 or len(set(args.widths)) != len(args.widths):
+        parser.error("--widths must contain distinct positive integers")
+    if args.trials <= 0 or args.seed < 0:
+        parser.error("--trials must be positive and --seed must be nonnegative")
 
     systems = make_default_systems()
     rng = np.random.default_rng(args.seed)
@@ -111,6 +114,9 @@ def main() -> None:
             result = run_algebraic_burst(systems[sys_name], window, args.trials, rng)
             if result:
                 rows.append(result)
+                if result["injections_made"] == 0:
+                    print("  -> No eligible words. Conditional rates and error are undefined.")
+                    continue
                 print(
                     f"  -> Injections: {result['injections_made']}, Semantic Survival: {result['semantic_survival_rate']:.4f}, MAE: {result['mean_abs_error']:.4g}")
 

@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import argparse
+from plot_metrics import compute_tail_distribution
 from pathlib import Path
 from typing import Any
 
 import matplotlib.pyplot as plt
-from journal_style import configure, finish
+from journal_style import configure, finish, save_panel
 import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
@@ -225,12 +226,10 @@ def style_axis(ax: plt.Axes, *, grid_axis: str = "y") -> None:
 def save_panel_figure(fig: plt.Figure, output_dir: Path, output_stem: str) -> None:
     """Save a square panel figure as PNG and PDF."""
 
-    finish(fig)
     png_path = output_dir / f"{output_stem}.png"
     pdf_path = output_dir / f"{output_stem}.pdf"
 
-    fig.savefig(png_path, dpi=PNG_DPI)
-    fig.savefig(pdf_path)
+    save_panel(fig, png_path, pdf_path, PNG_DPI)
 
     print(f"[ok] Wrote {png_path}")
     print(f"[ok] Wrote {pdf_path}")
@@ -445,7 +444,7 @@ def plot_arithmetic_exactness_rate(summary: pd.DataFrame, output_dir: Path) -> N
         output_dir,
         metric_column="arithmetic_exactness_rate",
         title="Arithmetic exactness rate",
-        ylabel=r"Arithmetic exactness rate ($\rho_{\mathrm{arith}}$)",
+        ylabel=r"Exactness $\rho_{\mathrm{arith}}$",
         output_stem="fig_exp2_arithmetic_exactness_rate_vs_w",
         endpoint_labels=True,
     )
@@ -473,7 +472,7 @@ def plot_mean_rewrite_cost(summary: pd.DataFrame, output_dir: Path) -> None:
         output_dir,
         metric_column="mean_normalization_steps",
         title="Mean canonicalization cost",
-        ylabel=r"Mean rewrite operations ($\overline{\kappa}$)",
+        ylabel=r"Mean native cost $\bar{\kappa}$",
         output_stem="fig_exp2_mean_rewrite_cost_clean",
         endpoint_labels=True,
     )
@@ -487,7 +486,7 @@ def plot_p99_rewrite_cost(summary: pd.DataFrame, output_dir: Path) -> None:
         output_dir,
         metric_column="p99_normalization_steps",
         title="Tail canonicalization cost",
-        ylabel=r"99th percentile rewrite operations ($p_{99}(\kappa)$)",
+        ylabel=r"Native cost $p_{99}(\kappa)$",
         output_stem="fig_exp2_p99_rewrite_cost_clean",
         endpoint_labels=True,
     )
@@ -496,21 +495,6 @@ def plot_p99_rewrite_cost(summary: pd.DataFrame, output_dir: Path) -> None:
 # =============================================================================
 # Cascade tail panel
 # =============================================================================
-
-def compute_tail_distribution(subset: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
-    """Compute Pr[kappa >= s] from a cascade histogram subset."""
-
-    ordered = subset.sort_values("steps")
-
-    steps = ordered["steps"].to_numpy(dtype=int)
-    probabilities = ordered["probability"].to_numpy(dtype=float)
-
-    # Tail probability: P[kappa >= s].
-    tail_probabilities = probabilities[::-1].cumsum()[::-1]
-    nonzero_mask = tail_probabilities > 0
-
-    return steps[nonzero_mask], tail_probabilities[nonzero_mask]
-
 
 def plot_cascade_tail_distribution(cascade: pd.DataFrame, output_dir: Path) -> None:
     """Plot cascade tail distributions at the maximum observed window width."""
@@ -541,7 +525,7 @@ def plot_cascade_tail_distribution(cascade: pd.DataFrame, output_dir: Path) -> N
         ax.step(
             steps,
             tail_probabilities,
-            where="post",
+            where="pre",
             color=style["color"],
             linewidth=1.95,
         )
@@ -565,7 +549,7 @@ def plot_cascade_tail_distribution(cascade: pd.DataFrame, output_dir: Path) -> N
     ax.set_ylim(5e-5, 1.2)
 
     ax.set_title(rf"Cascade tail distribution at $W={max_window}$", pad=7)
-    ax.set_xlabel(r"Rewrite operation threshold ($s$)")
+    ax.set_xlabel(r"Native cost threshold ($s$)")
     ax.set_ylabel(r"Tail probability $\Pr[\kappa \geq s]$")
 
     style_axis(ax, grid_axis="both")
@@ -634,10 +618,7 @@ def plot_exactness_cost_tradeoff(summary: pd.DataFrame, output_dir: Path) -> Non
             zorder=6,
         )
 
-        label_offset = 0.024
-
-        if system == "tetranacci":
-            label_offset = 0.032
+        label_offset = 0.068
 
         ax.text(
             x,
@@ -650,11 +631,11 @@ def plot_exactness_cost_tradeoff(summary: pd.DataFrame, output_dir: Path) -> Non
             zorder=7,
         )
 
-    ax.set_title(rf"Exactness--cost trade-off at $W={max_window}$", pad=7)
-    ax.set_xlabel(r"Mean rewrite operations ($\overline{\kappa}$)")
-    ax.set_ylabel(r"Arithmetic exactness rate ($\rho_{\mathrm{arith}}$)")
+    ax.set_title(rf"Exactness vs. native cost at $W={max_window}$", pad=7)
+    ax.set_xlabel(r"Mean native cost $\bar{\kappa}$")
+    ax.set_ylabel(r"Exactness $\rho_{\mathrm{arith}}$")
 
-    ax.set_ylim(-0.03, 1.05)
+    ax.set_ylim(-0.075, 1.05)
 
     x_min = float(subset["mean_normalization_steps"].min())
     x_max = float(subset["mean_normalization_steps"].max())

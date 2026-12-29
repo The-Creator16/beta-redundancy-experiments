@@ -53,6 +53,8 @@ def run_guard_digit_trial(
     trials: int,
     rng: np.random.Generator,
 ) -> dict[str, Any]:
+    if trials <= 0 or guard_digits < 0:
+        raise ValueError("trials must be positive and guard_digits must be nonnegative")
     W = window_orig.width
     window_ext = DigitWindow(L=window_orig.L, R=window_orig.R + guard_digits)
 
@@ -156,13 +158,22 @@ def main() -> None:
         type=str,
         nargs="+",
         default=SYSTEM_ORDER,
+        choices=SYSTEM_ORDER,
     )
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=PROJECT_ROOT / "results" / "data" / "experiment_07",
+        default=PROJECT_ROOT / "results" / "rerun" / "experiment_07",
     )
     args = parser.parse_args()
+    if min(args.widths) <= 0 or len(set(args.widths)) != len(args.widths):
+        parser.error("--widths must contain distinct positive integers")
+    if args.trials <= 0 or args.seed < 0:
+        parser.error("--trials must be positive and --seed must be nonnegative")
+    if min(args.guards) < 0 or len(set(args.guards)) != len(args.guards):
+        parser.error("--guards must contain distinct nonnegative integers")
+    if len(set(args.systems)) != len(args.systems):
+        parser.error("--systems must have distinct entries")
 
     systems = make_default_systems()
     rng = np.random.default_rng(args.seed)

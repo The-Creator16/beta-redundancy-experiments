@@ -4,6 +4,11 @@ Reproducible experiment code, numerical data, figures and tables for **Intrinsic
 Redundancy and Local Robustness in Finite Beta-Expansion Systems**, by Adilbek
 Taizhanov and Miras Seilkhan.
 
+This working copy is based on the [journal branch](https://github.com/The-Creator16/beta-redundancy-experiments/tree/journal)
+at [c817bb662048](https://github.com/The-Creator16/beta-redundancy-experiments/tree/c817bb662048b6fa55343b348eee2b0c136d2976).
+The archived benchmark data come from the original software release v1.0.0.
+See [REPRODUCIBILITY.md](REPRODUCIBILITY.md) for the scope of the revisions.
+
 The study distinguishes ambient semantic redundancy from canonical codebook
 admissibility. It measures structural fault detection, value preservation after
 bounded repair, semantic survival, arithmetic canonicalization cost, and boundary
@@ -40,6 +45,7 @@ Five representation systems are compared at equal register width:
 | `README.md` | Installation, usage and experiment overview |
 | `FIGURES.md` | Publication figure numbers and data sources |
 | `REPRODUCIBILITY.md` | Protocols, table selections and audit scope |
+| `Supplementary_Materials.pdf` | Supplementary examples, results and reproduction protocol |
 | `Makefile` | Export, simulation, test and audit commands |
 | `requirements.txt` | Python dependencies |
 | `requirements-export-lock.txt` | Python plotting versions used for the export environment |
@@ -56,7 +62,8 @@ Five representation systems are compared at equal register width:
 | `tests/` | Engine, table-selection and symbolic-identity checks |
 | `results/data/experiment_01/` … `experiment_07/` | Archived numerical CSV inputs |
 | `results/audit/` | Saved audit aggregates |
-| `results/input_sha256.json` | Archived experiment CSV checksums |
+| `results/input_sha256.json` | Checksums for 12 experiment CSVs and seven saved audit files |
+| `results/rerun/`, `results/smoke/` | New experiment runs and small test runs |
 | `results/journal/`, `results/supplementary/`, `results/all/` | Generated publication outputs |
 
 The engine modules are `window.py` (finite registers), `systems.py` (bases and
@@ -66,10 +73,10 @@ and `metrics.py`.
 
 ## Installation
 
-**Requirements:** Python **3.10+**; NumPy, pandas and Matplotlib; a working
-**pdfLaTeX** installation with **standalone, TikZ/PGF, amsmath and amssymb**.
-pytest is included for tests. Make is convenient on Linux/macOS but optional.
-LaTeX is a system dependency: `pip install` does not install it.
+Use **Python 3.10+** with NumPy, pandas and Matplotlib. The requirements
+file includes pytest. For the recorded export versions, use **Python 3.11+**
+(tested on 3.12). Publication exports also need a separate **pdfLaTeX**
+installation with **standalone, TikZ/PGF, amsmath and amssymb**. Make is optional.
 
 Download and extract the repository, then open a terminal in its root directory
 (the directory containing `README.md` and `Makefile`). Choose the instructions
@@ -197,9 +204,16 @@ from the repository root:
 python -m pip install -e .
 ```
 
-To use the recorded plotting dependency versions, install
-`requirements-export-lock.txt` in a compatible environment. These versions do
-not guarantee identical PDF bytes: metadata and font/toolchain versions can vary.
+For a fresh environment with the recorded plotting versions, replace the
+standard dependency installation command with the following command.
+
+```bash
+python -m pip install -r requirements.txt -c requirements-export-lock.txt
+```
+
+The constraint file pins NumPy 2.3.5 (Python 3.11+), pandas 2.2.3 and
+Matplotlib 3.10.8. Installing that file alone omits pytest. Font, TeX and
+metadata differences can still affect PDF bytes.
 
 ## Quick start
 
@@ -212,8 +226,8 @@ After installation, choose the output you need:
 | `make all` | `results/all/` | Both publication sets and the complete benchmark plot collection |
 | `make smoke` | `results/smoke/` | Small runs of all seven experiment scripts |
 | `make test` | Terminal report | Unit and publication-selection tests |
-| `make audits` | Audit validation report | Normalized errors and saved aggregate checks |
-| `make clean` | Removes generated bundles and smoke outputs | Preserves archived CSVs and code |
+| `make audits` | Terminal report | Verify all 19 inputs and check saved aggregates in memory |
+| `make clean` | Removes generated bundles and smoke outputs | Preserves archived inputs and reruns |
 | `make` | Terminal help | Available targets |
 
 **`make all` regenerates figures and tables from saved data. It does not rerun
@@ -234,8 +248,8 @@ directory after a successful build.
 
 ## The seven experiments
 
-Numerical runners write their outputs under `results/data/experiment_XX/` by
-default. `summary.csv` contains one row per configuration; some experiments also
+Numerical runners write their outputs under `results/rerun/experiment_XX/` by
+default. `summary.csv` contains one row per configuration. Some experiments also
 produce position summaries, burst-width summaries or cost histograms.
 
 The examples below write to `results/custom/` to keep publication inputs intact.
@@ -303,7 +317,11 @@ repair interface. Full enumeration can be expensive.
 python experiments/experiment_05_exhaustive.py --widths 4 6 8 10 12 14 16 --burst-widths 2 3 4 5 --output-dir results/custom/experiment_05
 ```
 
-Used by supplementary Tables S5–S6.
+Used by supplementary Tables S5–S6. Provide distinct positive widths and
+burst sizes. For each window, the runner uses only burst sizes that fit.
+At least one must fit every window unless you pass `--no-bursts`. The latter
+option produces only single-digit results. Choose a separate output directory
+to keep any earlier burst results.
 
 ### Experiment 6: targeted algebraic burst injection
 
@@ -315,7 +333,10 @@ and original-word recovery checks are supplied by the targeted audit.
 python experiments/experiment_06_algebraic_burst.py --trials 10000 --widths 8 12 16 20 24 --output-dir results/custom/experiment_06
 ```
 
-Used by supplementary Table S7 together with `targeted_audit.csv`.
+Table S7 uses `targeted_audit.csv`. The validator checks its injection
+counts and rates against this experiment. If a configuration has no eligible
+word, its summary row records zero injections and leaves conditional rates
+and mean error empty.
 
 ### Experiment 7: guard-digit arithmetic
 
@@ -329,7 +350,9 @@ python experiments/experiment_07_guard_digits.py --trials 10000 --widths 8 12 16
 
 Used by article Figure 4 and Table 5, supplementary Figure S8 and Tables S8–S9.
 Audit tables use `guard_audit.csv` and `tail_scales.csv`. The tail scale is a
-reference quantity, not an established bound on accumulated cascade loss.
+reference quantity. It gives no proven bound on accumulated cascade loss.
+Use distinct nonnegative guard counts. Experiments 6 and 7 require positive
+trial counts, distinct positive window widths and nonnegative seeds.
 
 Use `--help` on any runner for supported options. Options differ between scripts;
 for example, the exhaustive runner has no random seed.
@@ -342,27 +365,28 @@ To rerun all seven experiments with the publication protocol:
 make experiments
 ```
 
-This writes to **`results/data/`**, replacing the archived experiment CSVs.
-To write a separate numerical run instead:
+This writes to **`results/rerun/`** by default. To keep several runs, choose a
+fresh directory for each run.
 
 ```bash
-make experiments RES=results/rerun
+make experiments RES=results/custom
 ```
 
 Individual Make targets are `exp01` through `exp07`. For example:
 
 ```bash
-make exp03 RES=results/rerun
+make exp03 RES=results/custom
 ```
 
 On Windows without Make, use the seven Python commands in the experiment
 sections, retaining the complete default configuration.
 
 Publication exports use the archived data in `results/data/` and saved audit
-aggregates in `results/audit/`. They check `results/input_sha256.json` before
-combining them. A custom numerical run is not automatically substituted into
-publication tables. Compare the complete results and relevant audit replays
-before preparing a new numerical release; see [REPRODUCIBILITY.md](REPRODUCIBILITY.md).
+aggregates in `results/audit/`. Before rendering, each mode verifies the
+checksums for its scope against `results/input_sha256.json`. Keep both archive
+directories separate from new runs. Compare complete results and audit replays
+before preparing a new numerical release. See [REPRODUCIBILITY.md](REPRODUCIBILITY.md)
+for the historical E5 placeholders at W = 4.
 
 ## Figures and tables
 
@@ -385,12 +409,14 @@ names, including plots not selected for either publication.
 
 CSV tables retain numerical precision. Markdown and LaTeX apply display rounding,
 so a CSV mean of `11.5291` can appear as `11.53` in the readable table. LaTeX
-exports are `tabular` fragments to include inside a table environment.
+exports are grouped `tabular` fragments with local font size and spacing.
+For example, use `\input{results/journal/tables/journal_table_1.tex}` inside
+a table environment. The test suite checks all 14 fragments against a 345 pt
+line in a 10 pt A4 article when pdfLaTeX is available.
 
 Numerical plots are regenerated from CSVs with Matplotlib. Symbolic diagrams
 are compiled from `.tex` sources with pdfLaTeX. Neither process reads manuscript
-PDFs or screenshots. Manuscript PDFs may be placed in the repository root as
-reference documents without affecting the build.
+PDFs or screenshots. The included supplementary PDF serves as a reference.
 
 See [FIGURES.md](FIGURES.md) for the full figure map and
 [REPRODUCIBILITY.md](REPRODUCIBILITY.md) for table selections.
@@ -444,16 +470,17 @@ Run the tests:
 python -m pytest tests/ -q
 ```
 
-Validate saved audit aggregates and recompute normalized errors:
+Run the audit and smoke checks without Make.
 
 ```bash
-python experiments/audit/normalized_errors.py --repo .
 python experiments/audit/validate_audits.py --repo .
+python experiments/smoke.py
 ```
 
-With Make, these commands are `make test` and `make audits`. `make smoke`
-checks all numerical runners on small configurations; it does not require LaTeX
-and does not replace the publication data.
+The equivalent Make targets are `make test`, `make audits` and `make smoke`.
+The audit recomputes normalized errors and guard tail scales in memory. It
+checks archived inputs even with `python -O`. Smoke checks run all seven
+scripts on small configurations without LaTeX and verify 12 fresh CSVs.
 
 Tests cover the scientific engine, publication table selections, selected
 published values and exact symbolic identities. Full Monte Carlo and exhaustive
@@ -481,7 +508,6 @@ mode simultaneously.
 If using this code or numerical results, cite the research and software archive
 identified in [CITATION.cff](CITATION.cff). The DOI
 [10.5281/zenodo.21140212](https://doi.org/10.5281/zenodo.21140212) identifies the
-original archived research release; it does not by itself identify a later
-journal software release.
+original software release v1.0.0. Cite the journal manuscript separately.
 
 The code is distributed under the **MIT License** — see [LICENSE](LICENSE).

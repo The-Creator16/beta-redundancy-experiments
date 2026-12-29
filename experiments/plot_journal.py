@@ -1,8 +1,9 @@
 """Rebuild Section 4 figures from the archived CSV files; no resampling.
-Usage: python plot_section4.py --data DATA_DIR --output FIGURES_DIR
+Usage: python experiments/plot_journal.py --data DATA_DIR --output FIGURES_DIR
 DATA_DIR contains experiment_02, experiment_03, experiment_04, experiment_07.
 """
 import argparse
+from plot_metrics import compute_tail_distribution
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -67,8 +68,7 @@ h=read(2,"cascade_histogram");h=h[h.W==24]
 f,a=axis()
 for sys,st in styles.items():
  z=h[h.system==sys].sort_values("steps")
- support=np.arange(0,int(z.steps.max())+1)
- tail=np.array([z.loc[z.steps>=k,"probability"].sum() for k in support])
+ support,tail=compute_tail_distribution(z)
  # P[kappa >= s] changes at integer thresholds. "pre" puts each drop at s.
  a.step(support,tail,where="pre",color=st[2],ls=st[4],lw=1.2)
  a.plot(support[::6],tail[::6],ls="none",color=st[2],marker=st[3],ms=3)

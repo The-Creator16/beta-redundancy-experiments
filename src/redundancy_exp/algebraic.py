@@ -84,7 +84,7 @@ def multinacci_root_float(degree: int) -> float:
     return (lo + hi) / 2.0
 
 
-def mul_beta(value: AlgebraicValue) -> AlgebraicValue: # ???67?????
+def mul_beta(value: AlgebraicValue) -> AlgebraicValue:
     """Multiply by beta and reduce using beta^m = beta^{m-1}+...+1."""
     c = value.coeffs
     m = len(c)
@@ -96,7 +96,7 @@ def mul_beta(value: AlgebraicValue) -> AlgebraicValue: # ???67?????
     return AlgebraicValue(tuple(out))
 
 
-def mul_beta_inverse(value: AlgebraicValue) -> AlgebraicValue: # ????67????
+def mul_beta_inverse(value: AlgebraicValue) -> AlgebraicValue:
     """Multiply by beta^{-1} exactly.
 
     This inverts mul_beta. If x = beta*y, then:
@@ -114,7 +114,7 @@ def mul_beta_inverse(value: AlgebraicValue) -> AlgebraicValue: # ????67????
 
 
 @lru_cache(maxsize=None)
-def beta_power(degree: int, exponent: int) -> AlgebraicValue: # ????67????
+def beta_power(degree: int, exponent: int) -> AlgebraicValue:
     """Return beta^exponent in Q(beta), exactly."""
     value = AlgebraicValue.one(degree)
     if exponent >= 0:

@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 import itertools
 import sys
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -69,22 +69,29 @@ class MetricCounts:
         if repaired_value == original_value:
             self.semantic_survival_count += 1
 
+    def accumulate(self, other: "MetricCounts") -> None:
+        """Combine disjoint injection counts before computing the overall rates."""
+        for field in fields(self):
+            setattr(self, field.name, getattr(self, field.name) + getattr(other, field.name))
+
     def rates(self, prefix: str) -> dict[str, Any]:
         n = self.total_corruptions
-        denom = n if n else 1
+        def rate(count: int) -> float | None:
+            return count / n if n else None
+
         return {
             f"{prefix}_total_corruptions": n,
             f"{prefix}_structural_detectability_count": self.structural_detectability_count,
-            f"{prefix}_structural_detectability_rate": self.structural_detectability_count / denom,
+            f"{prefix}_structural_detectability_rate": rate(self.structural_detectability_count),
             f"{prefix}_normalization_success_count": self.normalization_success_count,
-            f"{prefix}_normalization_success_rate": self.normalization_success_count / denom,
+            f"{prefix}_normalization_success_rate": rate(self.normalization_success_count),
             f"{prefix}_structural_correctness_count": self.structural_correctness_count,
-            f"{prefix}_structural_correctness_rate": self.structural_correctness_count / denom,
+            f"{prefix}_structural_correctness_rate": rate(self.structural_correctness_count),
             f"{prefix}_structural_exactness_count": self.structural_exactness_count,
-            f"{prefix}_structural_exactness_rate": self.structural_exactness_count / denom,
+            f"{prefix}_structural_exactness_rate": rate(self.structural_exactness_count),
             f"{prefix}_semantic_survival_count": self.semantic_survival_count,
-            f"{prefix}_semantic_survival_rate": self.semantic_survival_count / denom,
-            f"{prefix}_mean_active_count": self.active_digit_total / denom,
+            f"{prefix}_semantic_survival_rate": rate(self.semantic_survival_count),
+            f"{prefix}_mean_active_count": rate(self.active_digit_total),
         }
 
 
@@ -168,6 +175,14 @@ def run_exhaustive_for_system(
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Run exhaustive single-digit and burst checks for one system/window."""
     W = window.width
+    if include_bursts:
+        if len(set(burst_widths)) != len(burst_widths) or any(b <= 0 for b in burst_widths):
+            raise ValueError("Burst widths must be distinct positive integers.")
+        burst_widths = [b for b in burst_widths if b <= W]
+        if not burst_widths:
+            raise ValueError(f"No requested burst fits W={W}. Use --no-bursts for singles only.")
+    else:
+        burst_widths = []
     total_words = system.count_codebook(W)
     alphabet = digit_alphabet(system)
     dp = build_unranker(system, W)
@@ -191,13 +206,6 @@ def run_exhaustive_for_system(
         if include_bursts:
             for b in burst_widths:
                 for corrupted_word, active_count in iter_burst_corruptions(word, alphabet, b):
-                    burst_counts.update(
-                        system=system,
-                        window=window,
-                        original_word=word,
-                        corrupted_word=corrupted_word,
-                        active_count=active_count,
-                    )
                     burst_by_width[b].update(
                         system=system,
                         window=window,
@@ -205,6 +213,9 @@ def run_exhaustive_for_system(
                         corrupted_word=corrupted_word,
                         active_count=active_count,
                     )
+
+    for counts in burst_by_width.values():
+        burst_counts.accumulate(counts)
 
     summary_row: dict[str, Any] = {
         "system": system.name,
@@ -243,13 +254,14 @@ def main() -> None:
         type=int,
         nargs="+",
         default=[4, 6, 8, 10, 12, 14, 16],
-        help="Small finite-window widths to enumerate. Protocol default: all even W <= 16.",
+        help="Small finite-window widths to enumerate. Protocol default: even W from 4 to 16.",
     )
     parser.add_argument(
         "--systems",
         type=str,
         nargs="+",
         default=SYSTEM_ORDER,
+        choices=SYSTEM_ORDER,
     )
     parser.add_argument(
         "--burst-widths",
@@ -266,10 +278,19 @@ def main() -> None:
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=PROJECT_ROOT / "results" / "data" / "experiment_05",
+        default=PROJECT_ROOT / "results" / "rerun" / "experiment_05",
     )
     args = parser.parse_args()
+    if min(args.widths) <= 0 or len(set(args.widths)) != len(args.widths):
+        parser.error("--widths must contain distinct positive integers")
 
+    if len(set(args.systems)) != len(args.systems):
+        parser.error("--systems must have distinct entries")
+    if not args.no_bursts:
+        if len(set(args.burst_widths)) != len(args.burst_widths) or min(args.burst_widths) <= 0:
+            parser.error("--burst-widths must contain distinct positive integers")
+        if min(args.burst_widths) > min(args.widths):
+            parser.error("each window must fit at least one burst, or use --no-bursts")
     systems = make_default_systems()
     summary_rows: list[dict[str, Any]] = []
     burst_rows: list[dict[str, Any]] = []
@@ -290,12 +311,13 @@ def main() -> None:
             burst_rows.extend(system_burst_rows)
 
             single_rate = summary_row["single_semantic_survival_rate"]
-            burst_rate = summary_row["burst_semantic_survival_rate"] if include_bursts else 0.0
+            burst_rate = summary_row["burst_semantic_survival_rate"]
+            burst_text = f"{burst_rate:.6f}" if include_bursts else "N/A"
             print(
                 "  -> single corruptions: "
                 f"{summary_row['single_total_corruptions']}, "
                 f"single semantic survival: {single_rate:.6f}, "
-                f"burst semantic survival: {burst_rate:.6f}"
+                f"burst semantic survival: {burst_text}"
             )
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
@@ -315,6 +337,9 @@ def main() -> None:
         burst_df = pd.DataFrame(burst_rows)
         burst_df.to_csv(args.output_dir / "burst_by_width.csv", index=False)
         print(f"[done] Saved {args.output_dir / 'burst_by_width.csv'}")
+    else:
+        # Keep a previous sweep from being mistaken for this singles-only run.
+        (args.output_dir / "burst_by_width.csv").unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
